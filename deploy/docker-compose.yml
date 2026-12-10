@@ -1,0 +1,42 @@
+# Production on one EC2 host: backend + AI worker behind Caddy (automatic HTTPS).
+# MongoDB is external (Atlas). Secrets come from deploy/.env, which is never committed.
+# Run from this folder: docker compose up -d --build
+services:
+  backend:
+    build: ../backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # prod: trust Caddy's forwarded HTTPS headers. demo: reseed the *_demo database on start.
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod,demo}
+      PORT: 8080
+
+  agent-worker:
+    build: ../agent-worker
+    restart: unless-stopped
+    environment:
+      HICAPTAIN_API_URL: http://backend:8080
+      AGENT_WORKER_SECRET: ${AGENT_WORKER_SECRET:?Set AGENT_WORKER_SECRET in deploy/.env}
+      MONGODB_URI: ${MONGODB_URI:?Set MONGODB_URI in deploy/.env}
+      MONGODB_DATABASE: ${MONGODB_DATABASE:?Set MONGODB_DATABASE in deploy/.env}
+      LANGSMITH_TRACING: "false"
+    read_only: true
+    cap_drop: [ALL]
+    tmpfs: [/tmp]
+    depends_on: [backend]
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      API_DOMAIN: ${API_DOMAIN:?Set API_DOMAIN in deploy/.env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [backend]
+
+volumes:
+  caddy_data:
+  caddy_config:
