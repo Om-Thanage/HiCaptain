@@ -32,7 +32,7 @@ public class TaskService {
     }
 
     public List<Task> getAll() {
-        List<Task> tasks = taskRepo.findAll().stream().filter(t -> projects.getById(t.getProjectId()).isPresent()).toList();
+        List<Task> tasks = taskRepo.findAll().stream().filter(this::visible).toList();
         log.debug("TaskService.getAll() - Found {} tasks", tasks.size());
         if (log.isTraceEnabled()) {
             for (Task task : tasks) {
@@ -43,7 +43,23 @@ public class TaskService {
     }
 
     public Optional<Task> getById(String id) {
-        return taskRepo.findById(id).filter(t -> projects.getById(t.getProjectId()).isPresent());
+        return taskRepo.findById(id).filter(this::visible);
+    }
+
+    /**
+     * A task is visible when its project is accessible. A developer who is not also an Admin or
+     * Project Manager sees only the tasks assigned to them.
+     */
+    private boolean visible(Task task) {
+        if (projects.getById(task.getProjectId()).isEmpty()) return false;
+        var roles = organizations.membership(organizations.currentOrgId(), organizations.currentUserId()).getRoles();
+        boolean developerOnly = roles.contains(com.HiCaptain.demo.util.Role.Developer)
+                && !roles.contains(com.HiCaptain.demo.util.Role.Admin)
+                && !roles.contains(com.HiCaptain.demo.util.Role.ProjectManager);
+        if (!developerOnly) return true;
+        String userId = organizations.currentUserId();
+        return userId.equals(task.getAssigneeId())
+                || (task.getAssignedDeveloperIds() != null && task.getAssignedDeveloperIds().contains(userId));
     }
 
     public Task create(Task t) {

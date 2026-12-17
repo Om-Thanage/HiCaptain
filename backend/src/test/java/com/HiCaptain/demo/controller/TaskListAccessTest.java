@@ -18,7 +18,10 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
-/** The dashboard's task list works for every role and only shows tasks the caller may see. */
+/**
+ * The dashboard's task list works for every role and only shows tasks the caller may see:
+ * clients see their projects' tasks, developers only the tasks assigned to them.
+ */
 @SpringBootTest(properties = "spring.data.mongodb.database=hicaptain_automated_tests")
 @ActiveProfiles("test")
 @AutoConfigureMockMvc
@@ -42,8 +45,9 @@ class TaskListAccessTest {
     for (String name : List.of("developer", "client", "outsider")) member(name);
     String ours = project(people.get("developer").getId(), people.get("client").getId());
     String theirs = project("someone-else", "someone-else");
-    task(ours, "Visible task");
-    task(theirs, "Hidden task");
+    task(ours, "Assigned task", people.get("developer").getId());
+    task(ours, "Unassigned task");
+    task(theirs, "Other project task", people.get("outsider").getId());
   }
 
   @AfterEach
@@ -81,8 +85,9 @@ class TaskListAccessTest {
     return id;
   }
 
-  void task(String projectId, String title) {
+  void task(String projectId, String title, String... developerIds) {
     Task t = new Task();
+    t.setAssignedDeveloperIds(List.of(developerIds));
     t.setProjectId(projectId);
     t.setTitle(title);
     t.setStatus("pending");
@@ -100,9 +105,19 @@ class TaskListAccessTest {
   }
 
   @Test
-  void developersAndClientsListOnlyTheirOwnProjectsTasks() throws Exception {
-    assertEquals(List.of("Visible task"), titles("developer"));
-    assertEquals(List.of("Visible task"), titles("client"));
+  void developersSeeOnlyTheirAssignedTasksAndClientsSeeTheirProjects() throws Exception {
+    assertEquals(List.of("Assigned task"), titles("developer"));
+    assertEquals(Set.of("Assigned task", "Unassigned task"), Set.copyOf(titles("client")));
+    // Assigned in a project they are not a member of: project access still comes first.
     assertEquals(List.of(), titles("outsider"));
+  }
+
+  @Test
+  void developersCannotOpenSomeoneElsesTask() throws Exception {
+    String unassigned = tasks.findByProjectId(projectIds.get(0)).stream()
+        .filter(t -> t.getTitle().equals("Unassigned task")).findFirst().orElseThrow().getId();
+    var response = mvc.perform(get("/tasks/" + unassigned).header("Authorization", "Bearer " + tokens.get("developer")))
+        .andReturn().getResponse();
+    assertEquals(404, response.getStatus(), response.getContentAsString());
   }
 }
