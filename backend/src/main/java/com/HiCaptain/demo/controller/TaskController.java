@@ -23,8 +23,9 @@ public class TaskController {
         this.svc = svc;
     }
 
+    // Every role may list tasks: TaskService returns only tasks in projects the caller can access.
     @GetMapping
-    @PreAuthorize("hasAnyAuthority('Admin','ProjectManager')")
+    @PreAuthorize("hasAnyAuthority('Admin','ProjectManager','Developer','Client')")
     public ResponseEntity<List<Task>> getAll() {
         return ResponseEntity.ok(svc.getAll());
     }

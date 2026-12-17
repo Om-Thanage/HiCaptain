@@ -22,9 +22,13 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    Promise.all([projectService.getAll(), taskService.getAll()])
-      .then(([projectData, taskData]) => { setProjects(projectData); setTasks(taskData); })
-      .catch(() => toast.error('Could not load your workspace'))
+    // Load each part on its own, so one failing request never blanks the whole dashboard.
+    Promise.allSettled([projectService.getAll(), taskService.getAll()])
+      .then(([projectResult, taskResult]) => {
+        if (projectResult.status === 'fulfilled') setProjects(projectResult.value);
+        if (taskResult.status === 'fulfilled') setTasks(taskResult.value);
+        if (projectResult.status === 'rejected' || taskResult.status === 'rejected') toast.error('Some of your workspace could not be loaded');
+      })
       .finally(() => setLoading(false));
   }, []);
 
