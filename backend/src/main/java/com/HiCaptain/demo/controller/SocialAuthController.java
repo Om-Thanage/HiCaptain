@@ -36,6 +36,9 @@ public class SocialAuthController {
         this.organizations = organizations;
     }
 
+    @GetMapping("/providers")
+    public java.util.Map<String, Boolean> providers() { return social.configuredProviders(); }
+
     @GetMapping("/{provider}/start")
     public RedirectView start(@PathVariable String provider, @RequestParam(required = false) String invitation,
             HttpServletRequest request, HttpServletResponse response) {

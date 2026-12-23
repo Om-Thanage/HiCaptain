@@ -10,6 +10,7 @@ import java.util.List;
 @Repository
 public interface MeetingRepository extends MongoRepository<Meeting, String> {
     List<Meeting> findByProjectId(String projectId);
+    List<Meeting> findByProjectIdIn(java.util.Collection<String> projectIds);
     List<Meeting> findByOrganizerIdOrderByStartTimeDesc(String organizerId);
     List<Meeting> findByAttendeeIdsContaining(String attendeeId);
     List<Meeting> findByStartTimeAfterOrderByStartTimeAsc(LocalDateTime startTime);

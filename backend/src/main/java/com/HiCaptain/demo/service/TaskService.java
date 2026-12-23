@@ -32,7 +32,7 @@ public class TaskService {
     }
 
     public List<Task> getAll() {
-        List<Task> tasks = taskRepo.findAll().stream().filter(this::visible).toList();
+        List<Task> tasks = taskRepo.findByProjectIdIn(projects.accessibleIds()).stream().filter(this::visible).toList();
         log.debug("TaskService.getAll() - Found {} tasks", tasks.size());
         if (log.isTraceEnabled()) {
             for (Task task : tasks) {

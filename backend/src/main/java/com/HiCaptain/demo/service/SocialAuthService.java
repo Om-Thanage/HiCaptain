@@ -67,13 +67,24 @@ public class SocialAuthService {
         this.json = json;
     }
 
-    public String authorizationUrl(String provider, String state) {
-        checkProvider(provider);
+    /** Which social sign-in providers this deployment has credentials for. */
+    public java.util.Map<String, Boolean> configuredProviders() {
+        return java.util.Map.of("google", configured("google"), "github", configured("github"));
+    }
+
+    private boolean configured(String provider) {
         String clientId = provider.equals("github") ? githubClientId : googleClientId;
         String secret = provider.equals("github") ? githubClientSecret : googleClientSecret;
         String redirect = provider.equals("github") ? githubRedirectUri : googleRedirectUri;
-        if (clientId.isBlank() || secret.isBlank() || redirect.isBlank()
-                || clientId.startsWith("your-") || secret.startsWith("your-"))
+        return !(clientId.isBlank() || secret.isBlank() || redirect.isBlank()
+                || clientId.startsWith("your-") || secret.startsWith("your-"));
+    }
+
+    public String authorizationUrl(String provider, String state) {
+        checkProvider(provider);
+        String clientId = provider.equals("github") ? githubClientId : googleClientId;
+        String redirect = provider.equals("github") ? githubRedirectUri : googleRedirectUri;
+        if (!configured(provider))
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, provider + " sign-in is not configured");
         if (provider.equals("github")) return "https://github.com/login/oauth/authorize?client_id=" + enc(clientId)
                 + "&redirect_uri=" + enc(redirect) + "&scope=" + enc("read:user user:email") + "&state=" + enc(state);

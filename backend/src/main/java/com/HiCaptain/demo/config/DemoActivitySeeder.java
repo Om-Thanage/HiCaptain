@@ -112,7 +112,8 @@ public class DemoActivitySeeder {
     ollama.setKind("ollama");
     ollama.setModel(ollamaModel);
     ollama.setBaseUrl(ollamaOrigin);
-    ollama.setEnabled(true);
+    // On a server without Ollama the provider starts paused, so runs aren't queued against nothing.
+    ollama.setEnabled(reachable(ollamaOrigin));
     ollama.setRemainingTokens(1_000_000);
     ollama.setReservations(new HashMap<>());
     mongo.insert(ollama);
@@ -236,6 +237,18 @@ public class DemoActivitySeeder {
     a.setMaxOutputTokens(maxOutput);
     a.setInstructions(instructions);
     mongo.insert(a);
+  }
+
+  private static boolean reachable(String origin) {
+    try {
+      var client = java.net.http.HttpClient.newBuilder().connectTimeout(java.time.Duration.ofSeconds(2)).build();
+      var request = java.net.http.HttpRequest.newBuilder(java.net.URI.create(origin + "/api/tags"))
+          .timeout(java.time.Duration.ofSeconds(2)).build();
+      return client.send(request, java.net.http.HttpResponse.BodyHandlers.discarding()).statusCode() == 200;
+    } catch (Exception unreachable) {
+      if (unreachable instanceof InterruptedException) Thread.currentThread().interrupt();
+      return false;
+    }
   }
 
   private static String slug(Project project) {

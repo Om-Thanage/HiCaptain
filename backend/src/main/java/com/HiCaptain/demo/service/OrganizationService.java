@@ -204,8 +204,7 @@ public class OrganizationService {
 
     private void revokeProjectRoles(String orgId, String userId, Set<Role> roles) {
         if (roles.isEmpty()) return;
-        for (Project project : projects.findAll()) {
-            if (!orgId.equals(project.getOrganizationId())) continue;
+        for (Project project : projects.findByOrganizationId(orgId)) {
             boolean changed = false;
             if (roles.contains(Role.Developer) && project.getDeveloperIds() != null) {
                 List<String> developers = new ArrayList<>(project.getDeveloperIds());

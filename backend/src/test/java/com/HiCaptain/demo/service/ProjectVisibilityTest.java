@@ -23,7 +23,7 @@ class ProjectVisibilityTest {
         Project other = new Project(); other.setId("other"); other.setOrganizationId("org-1"); other.setDeveloperIds(List.of("user-2"));
         when(organizations.currentOrgId()).thenReturn("org-1"); when(organizations.currentUserId()).thenReturn("user-1");
         when(organizations.membership("org-1", "user-1")).thenReturn(member);
-        when(projects.findAll()).thenReturn(List.of(assigned, other));
+        when(projects.findByOrganizationId("org-1")).thenReturn(List.of(assigned, other));
         when(projects.findById("other")).thenReturn(Optional.of(other));
 
         assertEquals(List.of(assigned), service.getAll());

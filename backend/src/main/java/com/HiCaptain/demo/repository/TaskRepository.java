@@ -9,6 +9,7 @@ import java.util.List;
 @Repository
 public interface TaskRepository extends MongoRepository<Task, String> {
     List<Task> findByProjectId(String projectId);
+    List<Task> findByProjectIdIn(java.util.Collection<String> projectIds);
     List<Task> findByAssigneeId(String assigneeId);
     List<Task> findByStatus(String status);
     List<Task> findByPriority(String priority);

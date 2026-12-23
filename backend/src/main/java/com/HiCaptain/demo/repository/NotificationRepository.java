@@ -9,6 +9,7 @@ import java.util.List;
 
 @Repository
 public interface NotificationRepository extends MongoRepository<Notification, String> {
+    long countByOrganizationId(String organizationId);
     
     // Find by user
     List<Notification> findByUserIdOrderByCreatedAtDesc(String userId);

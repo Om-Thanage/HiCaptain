@@ -26,7 +26,7 @@ public class FeedbackService {
         this.projectRepo = projectRepo;
     }
 
-    public List<Feedback> getAll() { return repo.findAll().stream().filter(item -> projects.getById(item.getProjectId()).isPresent()).toList(); }
+    public List<Feedback> getAll() { return repo.findByProjectIdIn(projects.accessibleIds()); }
 
     public Optional<Feedback> getById(String id) { return repo.findById(id).filter(item -> projects.getById(item.getProjectId()).isPresent()); }
 

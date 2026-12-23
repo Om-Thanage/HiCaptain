@@ -175,9 +175,16 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleGlobalException(
             Exception ex,
             HttpServletRequest request) {
-        
+
+        // Spring's own client errors (unknown route, wrong method, bad media type) keep their status.
+        if (ex instanceof org.springframework.web.ErrorResponse springError && springError.getStatusCode().is4xxClientError()) {
+            int status = springError.getStatusCode().value();
+            return ResponseEntity.status(status).body(new ErrorResponse(
+                    status, HttpStatus.valueOf(status).getReasonPhrase(), ex.getMessage(), request.getRequestURI()));
+        }
+
         log.error("Unexpected error on path {}: ", request.getRequestURI(), ex);
-        
+
         ErrorResponse errorResponse = new ErrorResponse(
                 HttpStatus.INTERNAL_SERVER_ERROR.value(),
                 "Internal Server Error",
