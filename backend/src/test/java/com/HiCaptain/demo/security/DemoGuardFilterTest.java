@@ -15,6 +15,8 @@ class DemoGuardFilterTest {
     assertTrue(DemoGuardFilter.blocked("DELETE", "/organizations/o1/members/u1"));
     assertTrue(DemoGuardFilter.blocked("POST", "/organizations/o1/invitations"));
     assertTrue(DemoGuardFilter.blocked("DELETE", "/projects/p1"));
+    assertTrue(DemoGuardFilter.blocked("POST", "/api/agents/providers"));
+    assertTrue(DemoGuardFilter.blocked("PUT", "/api/agents/providers/demo-ollama"));
   }
 
   @Test
@@ -24,6 +26,8 @@ class DemoGuardFilterTest {
     assertFalse(DemoGuardFilter.blocked("PUT", "/projects/p1"));
     assertFalse(DemoGuardFilter.blocked("GET", "/organizations/o1/members"));
     assertFalse(DemoGuardFilter.blocked("DELETE", "/tasks/t1"));
+    assertFalse(DemoGuardFilter.blocked("GET", "/api/agents/providers"));
+    assertFalse(DemoGuardFilter.blocked("POST", "/api/agents/projects/p1/runs"));
   }
 
   @Test

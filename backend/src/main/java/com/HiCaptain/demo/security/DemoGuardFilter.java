@@ -26,7 +26,10 @@ public class DemoGuardFilter extends OncePerRequestFilter {
           new Rule("PUT", Pattern.compile("/organizations/[^/]+/members/[^/]+/roles")),
           new Rule("DELETE", Pattern.compile("/organizations/[^/]+/members/[^/]+")),
           new Rule("POST", Pattern.compile("/organizations/[^/]+/invitations")),
-          new Rule("DELETE", Pattern.compile("/projects/[^/]+")));
+          new Rule("DELETE", Pattern.compile("/projects/[^/]+")),
+          // A visitor could otherwise raise the token allowance and spend the owner's model key.
+          new Rule("POST", Pattern.compile("/api/agents/providers")),
+          new Rule("PUT", Pattern.compile("/api/agents/providers/[^/]+")));
 
   static boolean blocked(String method, String path) {
     return BLOCKED.stream().anyMatch(r -> r.method().equals(method) && r.path().matcher(path).matches());
