@@ -240,13 +240,14 @@ public class AgentService {
   public Run assign(String project, Assignment in) {
     project(project);
     Agent a = agent(in.agentId(), project, org());
-    allowed(a, organizations.membership(org(), user()).getRoles());
+    Set<Role> roles = organizations.membership(org(), user()).getRoles();
+    allowed(a, roles);
     Provider p = provider(a.getProviderId(), org());
     if (!a.isEnabled() || !p.isEnabled()) throw bad("Agent or provider is disabled");
     if (in.taskId() != null && !in.taskId().isBlank())
       tasks
           .findById(in.taskId())
-          .filter(t -> project.equals(t.getProjectId()))
+          .filter(t -> project.equals(t.getProjectId()) && TaskService.visibleTo(t, user(), roles))
           .orElseThrow(() -> missing("Task"));
     String original = in.instruction();
     if (in.parentId() != null && !in.parentId().isBlank()) {
@@ -874,8 +875,11 @@ public class AgentService {
     c.put("assignment", r.getInstruction());
     c.put("originalAssignment", r.getOriginalInstruction());
     c.put("selectedTaskId", Objects.toString(r.getTaskId(), ""));
+    // The run reads only the tasks its initiator could open themselves.
+    var roles = organizations.membership(r.getOrganizationId(), r.getInitiatedBy()).getRoles();
     List<Task> selected =
         tasks.findByProjectId(r.getProjectId()).stream()
+            .filter(t -> TaskService.visibleTo(t, r.getInitiatedBy(), roles))
             .sorted(Comparator.comparing(Task::getId))
             .limit(200)
             .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
@@ -884,7 +888,10 @@ public class AgentService {
         && selected.stream().noneMatch(t -> r.getTaskId().equals(t.getId())))
       tasks
           .findById(r.getTaskId())
-          .filter(t -> r.getProjectId().equals(t.getProjectId()))
+          .filter(
+              t ->
+                  r.getProjectId().equals(t.getProjectId())
+                      && TaskService.visibleTo(t, r.getInitiatedBy(), roles))
           .ifPresent(selected::add);
     c.put(
         "tasks",
@@ -945,13 +952,16 @@ public class AgentService {
   }
 
   private void authorize(Run r) {
+    if (!users.existsById(r.getInitiatedBy())) throw denied();
+    var roles = organizations.membership(r.getOrganizationId(), r.getInitiatedBy()).getRoles();
     if (r.getTaskId() != null && !r.getTaskId().isBlank())
       tasks
           .findById(r.getTaskId())
-          .filter(t -> r.getProjectId().equals(t.getProjectId()))
+          .filter(
+              t ->
+                  r.getProjectId().equals(t.getProjectId())
+                      && TaskService.visibleTo(t, r.getInitiatedBy(), roles))
           .orElseThrow(() -> missing("Selected task"));
-    if (!users.existsById(r.getInitiatedBy())) throw denied();
-    var roles = organizations.membership(r.getOrganizationId(), r.getInitiatedBy()).getRoles();
     Project p = projectRepo.findById(r.getProjectId()).orElseThrow(() -> missing("Project"));
     if (!projects.canAccess(p, r.getOrganizationId(), r.getInitiatedBy(), roles)) throw denied();
     Agent a = agent(r.getAgentId(), r.getProjectId(), r.getOrganizationId());

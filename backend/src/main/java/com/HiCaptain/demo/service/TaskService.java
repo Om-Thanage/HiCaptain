@@ -6,6 +6,7 @@ import com.HiCaptain.demo.model.User;
 import com.HiCaptain.demo.repository.ProjectRepository;
 import com.HiCaptain.demo.repository.TaskRepository;
 import com.HiCaptain.demo.repository.UserRepository;
+import com.HiCaptain.demo.util.Role;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -13,6 +14,7 @@ import org.springframework.http.HttpStatus;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 @Slf4j
 @Service
@@ -32,7 +34,10 @@ public class TaskService {
     }
 
     public List<Task> getAll() {
-        List<Task> tasks = taskRepo.findByProjectIdIn(projects.accessibleIds()).stream().filter(this::visible).toList();
+        String userId = organizations.currentUserId();
+        Set<Role> roles = organizations.membership(organizations.currentOrgId(), userId).getRoles();
+        List<Task> tasks = taskRepo.findByProjectIdIn(projects.accessibleIds()).stream()
+                .filter(task -> visibleTo(task, userId, roles)).toList();
         log.debug("TaskService.getAll() - Found {} tasks", tasks.size());
         if (log.isTraceEnabled()) {
             for (Task task : tasks) {
@@ -46,18 +51,21 @@ public class TaskService {
         return taskRepo.findById(id).filter(this::visible);
     }
 
-    /**
-     * A task is visible when its project is accessible. A developer who is not also an Admin or
-     * Project Manager sees only the tasks assigned to them.
-     */
     private boolean visible(Task task) {
         if (projects.getById(task.getProjectId()).isEmpty()) return false;
-        var roles = organizations.membership(organizations.currentOrgId(), organizations.currentUserId()).getRoles();
-        boolean developerOnly = roles.contains(com.HiCaptain.demo.util.Role.Developer)
-                && !roles.contains(com.HiCaptain.demo.util.Role.Admin)
-                && !roles.contains(com.HiCaptain.demo.util.Role.ProjectManager);
-        if (!developerOnly) return true;
         String userId = organizations.currentUserId();
+        return visibleTo(task, userId, organizations.membership(organizations.currentOrgId(), userId).getRoles());
+    }
+
+    /**
+     * Within a project the user can access: a developer who is not also an Admin or Project
+     * Manager sees only the tasks assigned to them. AI runs apply the same rule to their initiator.
+     */
+    public static boolean visibleTo(Task task, String userId, Set<Role> roles) {
+        boolean developerOnly = roles.contains(Role.Developer)
+                && !roles.contains(Role.Admin)
+                && !roles.contains(Role.ProjectManager);
+        if (!developerOnly) return true;
         return userId.equals(task.getAssigneeId())
                 || (task.getAssignedDeveloperIds() != null && task.getAssignedDeveloperIds().contains(userId));
     }
@@ -159,7 +167,7 @@ public class TaskService {
         Project project = projects.getById(projectId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         if (ids != null) for (String id : ids) {
             if (project.getDeveloperIds() == null || !project.getDeveloperIds().contains(id)
-                    || !organizations.membership(organizations.currentOrgId(), id).getRoles().contains(com.HiCaptain.demo.util.Role.Developer))
+                    || !organizations.membership(organizations.currentOrgId(), id).getRoles().contains(Role.Developer))
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Assign only existing project developers; manage project access separately");
         }
     }
