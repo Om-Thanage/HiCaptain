@@ -35,7 +35,12 @@ public class ProjectService {
         String orgId = organizations.currentOrgId();
         String userId = organizations.currentUserId();
         Set<Role> roles = organizations.membership(orgId, userId).getRoles();
-        return projectRepo.findAll().stream().filter(p -> canAccess(p, orgId, userId, roles)).toList();
+        return projectRepo.findByOrganizationId(orgId).stream().filter(p -> canAccess(p, orgId, userId, roles)).toList();
+    }
+
+    /** IDs of the projects the current user can open, for project-scoped list queries. */
+    public List<String> accessibleIds() {
+        return getAll().stream().map(Project::getId).toList();
     }
 
     public Optional<Project> getById(String id) {

@@ -51,7 +51,7 @@ class ContextEngineTests(unittest.TestCase):
         context['memoryDates'] = {'m1': '2026-10-02T08:00:00Z'}
         messages, _ = engine.assemble(context, SYSTEM, 9000, 'engine')
         fact = json.loads(messages[1]['content'])['facts'][0]
-        self.assertEqual(fact, {'id': 'm1', 'kind': 'decision', 'note': 'Checkout payment timeout is 45 seconds', 'date': '2026-10-02'})
+        self.assertEqual(fact, {'id': 'decision-m1', 'kind': 'decision', 'note': 'Checkout payment timeout is 45 seconds', 'date': '2026-10-02'})
 
     def test_planned_operations_fetch_records_and_compute_exact_counts(self):
         tasks = [{'id': f't{i}', 'title': f'Task {i}', 'description': 'work', 'status': 'completed' if i < 3 else 'pending'}
@@ -62,6 +62,30 @@ class ContextEngineTests(unittest.TestCase):
         body = json.loads(messages[1]['content'])
         self.assertEqual(stats['selectedIds'], ['noise-7'])
         self.assertEqual(body['computed'][0]['result'], 3)
+
+    def test_task_and_decision_from_one_approval_stay_separate_records(self):
+        shared = 'agent-run-0'
+        context = project(tasks=[{'id': shared, 'title': 'Checkout retry', 'description': 'Retry the payment'}],
+                          memory=[{'id': shared, 'content': 'Checkout payment retries once'}])
+        context['memoryDates'] = {shared: '2026-10-02T08:00:00Z'}
+        lookups = [{'op': 'get_event', 'id': shared}, {'op': 'get_event', 'id': f'decision-{shared}'}]
+        for method in ('truncation', 'engine', 'planned'):
+            _, stats = engine.assemble(context, SYSTEM, 9000, method, operations=lookups)
+            self.assertEqual(set(stats['selectedIds']), {shared, f'decision-{shared}'}, method)
+        # Pinning the task must not hide the decision that was approved with it.
+        _, stats = engine.assemble({**context, 'selectedTaskId': shared}, SYSTEM, 9000, 'engine')
+        self.assertEqual(stats['selectedIds'], [f'decision-{shared}'])
+
+    def test_counts_cover_feedback_pull_requests_and_decisions(self):
+        evidence = [{'id': 'f1', 'kind': 'feedback', 'text': 'Slow', 'outcome': 'open'},
+                    {'id': 'f2', 'kind': 'feedback', 'text': 'Fixed', 'outcome': 'resolved'},
+                    {'id': 'p1', 'kind': 'pull_request', 'text': 'Checkout', 'outcome': 'merged'}]
+        facts, events = engine.events_from_context(project(evidence=evidence, memory=[{'id': 'm1', 'content': 'Keep it'}]))
+        index = engine.Engine(events, facts)
+        self.assertEqual(index.count('feedback', 'open')['result'], 1)
+        self.assertEqual(index.count('pull_request', 'merged')['result'], 1)
+        self.assertEqual(index.count('decision')['result'], 1)
+        self.assertEqual(index.count()['result'], 4)
 
     def test_planned_method_without_operations_falls_back_to_hybrid_search(self):
         relevant = {'id': 'feedback-1', 'kind': 'feedback', 'time': '2026-01-05',

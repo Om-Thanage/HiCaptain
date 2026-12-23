@@ -6,7 +6,7 @@ An open-source project workspace where clients, project managers, developers and
 
 ## Try the demo
 
-Sign in at [hicap.omthanage.dev/auth](https://hicap.omthanage.dev/auth) with any seeded account. The demo data is reset whenever the backend restarts or redeploys, so anything you change is temporary.
+Sign in at [hicap.omthanage.dev/auth](https://hicap.omthanage.dev/auth) with any seeded account. The demo data is reset whenever the backend restarts or redeploys, so anything you change is temporary. Changes that would lock out other visitors, or that touch AI model providers, are turned off while the `demo` profile is active.
 
 | Role | Email | Password |
 | --- | --- | --- |

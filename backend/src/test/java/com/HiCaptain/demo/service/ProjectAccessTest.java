@@ -107,7 +107,7 @@ class ProjectAccessTest {
         when(orgs.findById("org-1")).thenReturn(Optional.of(org));
         Project project = projects.findById("project-1").orElseThrow();
         project.setDeveloperIds(List.of("target"));
-        when(projects.findAll()).thenReturn(List.of(project));
+        when(projects.findByOrganizationId("org-1")).thenReturn(List.of(project));
         when(memberships.save(any(Membership.class))).thenAnswer(call -> call.getArgument(0));
 
         service.setRoles("org-1", "target", Set.of(Role.Client));

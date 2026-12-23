@@ -30,7 +30,7 @@ public class MeetingService {
         this.projectRepo = projectRepo;
     }
 
-    public List<Meeting> getAll() { return repo.findAll().stream().filter(item -> projects.getById(item.getProjectId()).isPresent()).toList(); }
+    public List<Meeting> getAll() { return repo.findByProjectIdIn(projects.accessibleIds()); }
 
     public Optional<Meeting> getById(String id) { return repo.findById(id).filter(item -> projects.getById(item.getProjectId()).isPresent()); }
 

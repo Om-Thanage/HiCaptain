@@ -16,7 +16,7 @@ class GitHubAuthorityTest {
         var repos = mock(GitHubRepositoryRepository.class); var projects = mock(ProjectService.class);
         var oauth = mock(GitHubOAuthService.class); var orgs = mock(OrganizationService.class);
         var service = new GitHubService(oauth, orgs, repos, projects);
-        when(repos.findAll()).thenReturn(List.of());
+        when(repos.findByFullNameIgnoreCase(org.mockito.ArgumentMatchers.anyString())).thenReturn(List.of());
         assertThrows(Exception.class, () -> service.getIssues("private", "repo", "open"));
         verifyNoInteractions(oauth);
     }
@@ -32,7 +32,7 @@ class GitHubAuthorityTest {
             var repos = mock(GitHubRepositoryRepository.class); var projects = mock(ProjectService.class);
             var oauth = mock(GitHubOAuthService.class); var orgs = mock(OrganizationService.class);
             var repository = new GitHubRepository(); repository.setFullName("team/project"); repository.setProjectId("project");
-            when(repos.findAll()).thenReturn(List.of(repository)); when(projects.getById("project")).thenReturn(Optional.of(new Project()));
+            when(repos.findByFullNameIgnoreCase(org.mockito.ArgumentMatchers.anyString())).thenReturn(List.of(repository)); when(projects.getById("project")).thenReturn(Optional.of(new Project()));
             when(orgs.currentUserId()).thenReturn("member"); when(oauth.accessToken("member")).thenReturn("member-token");
             var service = new GitHubService(oauth, orgs, repos, projects);
             ReflectionTestUtils.setField(service, "apiBase", "http://127.0.0.1:" + server.getAddress().getPort());

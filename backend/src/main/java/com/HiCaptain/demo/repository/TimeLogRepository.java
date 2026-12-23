@@ -11,6 +11,7 @@ import java.util.List;
 public interface TimeLogRepository extends MongoRepository<TimeLog, String> {
     List<TimeLog> findByUserId(String userId);
     List<TimeLog> findByProjectId(String projectId);
+    List<TimeLog> findByProjectIdIn(java.util.Collection<String> projectIds);
     List<TimeLog> findByTaskId(String taskId);
     List<TimeLog> findByDateLoggedBetween(LocalDate startDate, LocalDate endDate);
     List<TimeLog> findByUserIdAndDateLoggedBetween(String userId, LocalDate startDate, LocalDate endDate);

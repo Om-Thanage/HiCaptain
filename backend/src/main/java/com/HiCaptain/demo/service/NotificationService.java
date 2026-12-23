@@ -329,7 +329,7 @@ public class NotificationService {
      * Get notification statistics for admin dashboard
      */
     public Map<String, Object> getNotificationStats() {
-        long totalNotifications = notificationRepository.findAll().stream().filter(this::belongsToActiveOrganization).count();
+        long totalNotifications = notificationRepository.countByOrganizationId(organizations.currentOrgId());
         
         // This is a simplified version - you can expand with more detailed stats
         return Map.of(

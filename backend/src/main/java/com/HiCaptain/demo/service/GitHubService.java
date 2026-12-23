@@ -253,8 +253,8 @@ public class GitHubService {
     }
 
     public void requireCurrentRepository(String owner, String repoName) {
-        boolean found = gitHubRepositoryRepository.findAll().stream().anyMatch(repo ->
-                (owner + "/" + repoName).equalsIgnoreCase(repo.getFullName()) && projects.getById(repo.getProjectId()).isPresent());
+        boolean found = gitHubRepositoryRepository.findByFullNameIgnoreCase(owner + "/" + repoName).stream()
+                .anyMatch(repo -> projects.getById(repo.getProjectId()).isPresent());
         if (!found) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Repository not linked to this organization");
     }
 }

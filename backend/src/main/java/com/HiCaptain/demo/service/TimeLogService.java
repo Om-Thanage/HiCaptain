@@ -24,7 +24,7 @@ public class TimeLogService {
         this.projectRepo = projectRepo;
     }
 
-    public List<TimeLog> getAll() { return repo.findAll().stream().filter(item -> projects.getById(item.getProjectId()).isPresent()).toList(); }
+    public List<TimeLog> getAll() { return repo.findByProjectIdIn(projects.accessibleIds()); }
 
     public Optional<TimeLog> getById(String id) { return repo.findById(id).filter(item -> projects.getById(item.getProjectId()).isPresent()); }
 

@@ -79,7 +79,8 @@ PRIORITY = {'high': 1.0, 'medium': 0.6, 'low': 0.3}
 def events_from_context(context: dict) -> tuple[list[Event], list[Event]]:
     """Return (facts, events). Facts are approved decisions; events are everything else."""
     dates = context.get('memoryDates') or {}
-    facts = [Event(id=str(item['id']), kind='decision', text=_clip(item.get('content')),
+    # Approving one proposal gives its task and decision the same database ID, so decisions get a prefix.
+    facts = [Event(id=f"decision-{item['id']}", kind='decision', text=_clip(item.get('content')),
                    time=str(dates.get(item['id'], '')), importance=0.9)
              for item in context.get('approvedMemory', [])]
     events = []
@@ -217,9 +218,11 @@ class Engine:
                 and (not kind or event.kind == kind)]
 
     def count(self, kind='', status='') -> dict:
-        matches = [event for event in self.events
+        # Tasks carry a status; feedback, pull requests, meetings and proposals carry an outcome.
+        matches = [event for event in [*self.facts, *self.events]
                    if (not kind or event.kind == kind)
-                   and (not status or str(event.meta.get('status', '')).lower() == status.lower())]
+                   and (not status or str(event.meta.get('status') or event.meta.get('outcome') or '').lower()
+                        == status.lower())]
         return {'operation': 'count', 'kind': kind or 'any', 'status': status or 'any', 'result': len(matches)}
 
     def run(self, operations: Sequence[dict]) -> tuple[list[Event], list[dict]]:

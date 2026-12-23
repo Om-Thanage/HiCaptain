@@ -75,10 +75,10 @@ public class AgentController {
     return agents.cancel(project, id);
   }
 
-  public record Review(boolean accept) {}
+  public record Review(@NotNull Boolean accept) {}
 
   @PostMapping("/projects/{project}/runs/{id}/review")
-  public Run review(@PathVariable String project, @PathVariable String id, @RequestBody Review in) {
+  public Run review(@PathVariable String project, @PathVariable String id, @Valid @RequestBody Review in) {
     return agents.review(project, id, in.accept());
   }
 

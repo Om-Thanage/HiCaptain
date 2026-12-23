@@ -42,14 +42,14 @@ function InvitationPage() {
 
   return <div className="hc-auth"><div className="hc-auth-nav"><Link href="/" className="hc-brand">✦ HiCaptain.</Link></div>
     <div className="hc-auth-stage"><div className="hc-auth-story"><div><span className="hc-eyebrow">✦ YOU'RE INVITED</span><h1>Better work starts together.</h1><p>Join your team and get everything in one place.</p></div></div>
-      <div className="hc-auth-form-wrap"><div className="hc-auth-panel space-y-5 text-white">
+      <div className="hc-auth-form-wrap"><div className="hc-auth-panel space-y-5">
         <h2 className="text-2xl font-semibold">Join {invitation?.organizationName || 'your team'}</h2>
-        {error && <p role="alert" className="text-red-300">{error}</p>}
-        {invitation && <><p className="text-slate-300">Invited as {invitation.email} · {invitation.roles.join(', ')}</p>
-          {!signedIn && <label className="block text-sm">Password<input type="password" minLength={8} className="mt-1 w-full rounded-lg bg-white/10 border border-white/20 p-3" value={password} onChange={e => setPassword(e.target.value)} /></label>}
-          <button className="hc-pill-button w-full" disabled={busy || (!signedIn && password.length < 8)} onClick={accept}>{busy ? 'Joining…' : 'Accept invitation'}</button>
+        {error && <p role="alert" className="text-red-400">{error}</p>}
+        {invitation && <><p>Invited as {invitation.email} · {invitation.roles.join(', ')}</p>
+          {!signedIn && <label className="block text-sm">Password<input type="password" minLength={8} className="mt-1 w-full p-3" value={password} onChange={e => setPassword(e.target.value)} /></label>}
+          <button type="button" className="hc-pill-button w-full" disabled={busy || (!signedIn && password.length < 8)} onClick={accept}>{busy ? 'Joining…' : 'Accept invitation'}</button>
           {!signedIn && <SocialSignIn invitation={token} />}
-          {signedIn && <p className="text-sm text-slate-400">Signed in with another account? <button className="underline" onClick={() => { authService.clearToken(); setToken(null); window.location.reload(); }}>Sign out</button> to accept with the invited email.</p>}
+          {signedIn && <p className="text-sm">Signed in with another account? <button type="button" className="underline" onClick={() => { authService.clearToken(); setToken(null); window.location.reload(); }}>Sign out</button> to accept with the invited email.</p>}
         </>}
       </div></div></div></div>;
 }

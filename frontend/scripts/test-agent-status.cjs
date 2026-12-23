@@ -1,0 +1,20 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const path = require('node:path');
+const ts = require('typescript');
+const source = fs.readFileSync(path.join(__dirname, '../src/services/agents.ts'), 'utf8');
+const mod = { exports: {} };
+vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText,
+  { module: mod, exports: mod.exports, require: () => ({ __esModule: true, default: {} }) });
+const { agentStatus } = mod.exports;
+const agent = { enabled: true, specialty: 'planner', providerId: 'a' };
+const captain = { ...agent, specialty: 'orchestrator', workerProviderId: 'b' };
+const a = { id: 'a' }, b = { id: 'b' };
+assert.equal(agentStatus(agent, [a]), 'Available');
+assert.equal(agentStatus({ ...agent, enabled: false }, [a]), 'Paused');
+assert.equal(agentStatus(agent, []), 'Model provider paused');
+assert.equal(agentStatus(captain, [a, b]), 'Available');
+assert.equal(agentStatus(captain, [a]), 'Model provider paused');
+assert.equal(agentStatus({ ...captain, workerProviderId: 'a' }, [a]), 'Available');
+console.log('PASS: teammates are assignable only when every model provider they need is enabled');

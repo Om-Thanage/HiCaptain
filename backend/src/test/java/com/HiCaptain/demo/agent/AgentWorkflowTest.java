@@ -305,6 +305,120 @@ class AgentWorkflowTest {
     worker(get("/internal/agents/" + run + "/context"), lease, null, 403);
   }
 
+  String task(String title, String... developerIds) {
+    Task t = new Task();
+    t.setProjectId(project);
+    t.setTitle(title);
+    t.setStatus("pending");
+    t.setPriority("medium");
+    t.setAssignedDeveloperIds(List.of(developerIds));
+    return tasks.insert(t).getId();
+  }
+
+  List<String> contextTasks(String token) throws Exception {
+    assign(token, "Plan the work", null);
+    JsonNode job = claim();
+    JsonNode context =
+        worker(
+            get("/internal/agents/" + job.path("runId").asText() + "/context"),
+            job.path("token").asText(),
+            null,
+            200);
+    return context.path("context").path("tasks").findValuesAsText("title");
+  }
+
+  @Test
+  void runsReadOnlyTheTasksTheirInitiatorCanOpen() throws Exception {
+    try {
+      String mine = task("Mine", devId), hidden = task("Someone else's");
+      assertEquals(List.of("Mine"), contextTasks(dev));
+      assertEquals(Set.of("Mine", "Someone else's"), Set.copyOf(contextTasks(admin)));
+
+      var body = new HashMap<String, Object>();
+      body.putAll(Map.of("agentId", agent, "instruction", "Refine it", "taskId", hidden));
+      request(post(path("/runs")), dev, body, 404);
+      body.put("taskId", mine);
+      request(post(path("/runs")), dev, body, 200);
+      JsonNode job = claim();
+      String run = "/internal/agents/" + job.path("runId").asText();
+      String lease = job.path("token").asText();
+      String hash = worker(get(run + "/context"), lease, null, 200).path("contextHash").asText();
+
+      // Unassigned while the run is in progress: nothing further may be read, started or published.
+      Task moved = tasks.findById(mine).orElseThrow();
+      moved.setAssignedDeveloperIds(List.of());
+      tasks.save(moved);
+      worker(get(run + "/context"), lease, null, 404);
+      worker(post(run + "/begin"), lease, Map.of("contextHash", hash), 404);
+      worker(
+          post(run + "/complete"),
+          lease,
+          Map.of("output", output(), "inputTokens", 1, "outputTokens", 1, "usageEstimated", false),
+          404);
+    } finally {
+      tasks.deleteByProjectId(project);
+    }
+  }
+
+  @Test
+  void approvalFailsWhenTheInitiatorLosesTasksTheProposalWasBasedOn() throws Exception {
+    try {
+      Task owned = tasks.findById(task("Owned")).orElseThrow();
+      owned.setAssigneeId(devId);
+      tasks.save(owned);
+      String id = ready("Plan the work").path("id").asText();
+      Task moved = tasks.findById(owned.getId()).orElseThrow();
+      moved.setAssigneeId(null);
+      tasks.save(moved);
+      request(post(path("/runs/" + id + "/review")), admin, Map.of("accept", true), 409);
+      assertEquals(1, tasks.findByProjectId(project).size());
+    } finally {
+      tasks.deleteByProjectId(project);
+    }
+  }
+
+  @Test
+  void reviewNeedsAnExplicitDecision() throws Exception {
+    String id = ready("Create a plan").path("id").asText();
+    request(post(path("/runs/" + id + "/review")), admin, Map.of(), 400);
+    assertEquals("READY", mongo.findById(id, Run.class).getStatus());
+    request(post(path("/runs/" + id + "/review")), admin, Map.of("accept", false), 200);
+    assertEquals("REJECTED", mongo.findById(id, Run.class).getStatus());
+    assertTrue(tasks.findByProjectId(project).isEmpty());
+  }
+
+  @Test
+  void interruptedApprovalResumesWithoutDuplicates() throws Exception {
+    try {
+      String id = ready("Create a plan").path("id").asText();
+      // The server stopped after saving the first task: status APPLYING, no decision saved yet.
+      mongo.updateFirst(
+          Query.query(Criteria.where("_id").is(id)),
+          new Update().set("status", "APPLYING").set("reviewedBy", "first-reviewer"),
+          Run.class);
+      Task saved = new Task();
+      saved.setId("agent-" + id + "-0");
+      saved.setProjectId(project);
+      saved.setTitle("Saved before the interruption");
+      tasks.insert(saved);
+      for (int attempt = 0; attempt < 2; attempt++)
+        assertEquals(
+            "APPROVED",
+            request(post(path("/runs/" + id + "/review")), admin, Map.of("accept", true), 200)
+                .path("status")
+                .asText());
+      List<Task> applied = tasks.findByProjectId(project);
+      assertEquals(1, applied.size());
+      assertEquals("Saved before the interruption", applied.get(0).getTitle());
+      List<Memory> decisions =
+          mongo.find(Query.query(Criteria.where("projectId").is(project)), Memory.class);
+      assertEquals(1, decisions.size());
+      assertEquals("first-reviewer", decisions.get(0).getApprovedBy());
+    } finally {
+      tasks.deleteByProjectId(project);
+    }
+  }
+
   String claudeProvider() throws Exception {
     var body = new HashMap<>(providerBody());
     body.putAll(
