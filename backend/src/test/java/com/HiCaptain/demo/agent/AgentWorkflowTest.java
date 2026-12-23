@@ -363,10 +363,12 @@ class AgentWorkflowTest {
   @Test
   void approvalFailsWhenTheInitiatorLosesTasksTheProposalWasBasedOn() throws Exception {
     try {
-      String mine = task("Mine", devId);
+      Task owned = tasks.findById(task("Owned")).orElseThrow();
+      owned.setAssigneeId(devId);
+      tasks.save(owned);
       String id = ready("Plan the work").path("id").asText();
-      Task moved = tasks.findById(mine).orElseThrow();
-      moved.setAssignedDeveloperIds(List.of());
+      Task moved = tasks.findById(owned.getId()).orElseThrow();
+      moved.setAssigneeId(null);
       tasks.save(moved);
       request(post(path("/runs/" + id + "/review")), admin, Map.of("accept", true), 409);
       assertEquals(1, tasks.findByProjectId(project).size());
