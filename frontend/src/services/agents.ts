@@ -92,6 +92,19 @@ export type Memory = {
   sourceRunId?: string;
 };
 export type Choice = { id: string; name: string; kind: string; model: string };
+/** `choices` lists only enabled providers, so a missing one means the server would refuse the run. */
+export function agentStatus(
+  agent: Pick<Agent, "enabled" | "specialty" | "providerId" | "workerProviderId">,
+  choices: Pick<Choice, "id">[],
+): "Available" | "Paused" | "Model provider paused" {
+  if (!agent.enabled) return "Paused";
+  const needed = [agent.providerId];
+  if (agent.specialty === "orchestrator")
+    needed.push(agent.workerProviderId ?? "");
+  return needed.every((id) => choices.some((choice) => choice.id === id))
+    ? "Available"
+    : "Model provider paused";
+}
 const base = (project: string) =>
   `/api/agents/projects/${encodeURIComponent(project)}`;
 export const agentsApi = {

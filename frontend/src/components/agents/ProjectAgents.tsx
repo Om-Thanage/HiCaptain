@@ -6,6 +6,7 @@ import { authService } from "@/services/auth";
 import {
   agentsApi,
   agentError,
+  agentStatus,
   type Agent,
   type Choice,
   type ContextMethod,
@@ -166,7 +167,7 @@ export default function ProjectAgents({
   }
   const executable = agents.filter(
     (agent) =>
-      agent.enabled &&
+      agentStatus(agent, choices) === "Available" &&
       agent.allowedRoles.some((role) =>
         user?.roles?.includes(
           role as "Admin" | "ProjectManager" | "Developer" | "Client",
@@ -219,7 +220,7 @@ export default function ProjectAgents({
             </span>
             <h3>{agent.name}</h3>
             <p>
-              {agent.specialty} · {agent.enabled ? "Available" : "Paused"}
+              {agent.specialty} · {agentStatus(agent, choices)}
             </p>
             <p className={styles.muted}>
               {methodLabels[agent.contextMethod ?? "engine"]}
